@@ -241,3 +241,11 @@ input[type=number]{background:var(--panel2);border:1px solid var(--line);border-
 .pbar{--h:217}
 .blcard{max-height:640px;overflow:auto}
 .tadd{padding:0 12px 12px 46px}.tadd input{padding:7px 10px;font-size:14px}
+
+.errs{background:var(--mag2);border:1px solid var(--mag);border-radius:10px;padding:10px 14px;margin:10px 0;color:#ffd6e4;font-size:14px}
+.errs ul{margin:6px 0 0;padding-left:18px}.okmsg{background:#0d2e25;border:1px solid #1f6b50;border-radius:10px;padding:10px 14px;margin:10px 0;color:#c9f5df}
+.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.book.single{grid-template-columns:minmax(0,1fr)}
+.card h2 .pill{vertical-align:middle;margin-left:6px}
+.ovr{display:grid;grid-template-columns:120px minmax(0,1fr) 48px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.ovr:first-of-type{border-top:0}.ovr span{text-align:right;color:var(--mute);font-size:13px}.ovr.now b{color:var(--gold)}
