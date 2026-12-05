@@ -62,7 +62,16 @@ function load() {
   storePath = path.join(app.getPath('userData'), 'coach.json');
   let old = null;
   try { old = JSON.parse(fs.readFileSync(storePath, 'utf8')); } catch { old = null; }
-  S = Object.assign({ name: null, startDate: today(), autoStart: true, days: {}, weeks: {}, lastCheckin: null, promptDate: null, nudgeDate: today(), lastLine: '', events: [] }, old || {});
+  S = Object.assign({ name: null, startDate: today(), autoStart: true, days: {}, weeks: {}, plans: {}, lastCheckin: null, promptDate: null, nudgeDate: today(), lastLine: '', events: [] }, old || {});
+  S.plans = S.plans || {};
+}
+// Archive all progress (nothing is deleted) and restart the plan from a date.
+function startFresh(date, line) {
+  S.archives = S.archives || [];
+  if (Object.keys(S.days).length || Object.keys(S.weeks).length) S.archives.push({ at: new Date().toISOString(), startDate: S.startDate, days: S.days, weeks: S.weeks, plans: S.plans });
+  S.days = {}; S.weeks = {}; S.plans = {}; S.weekGoals = {};
+  S.startDate = date; S.lastCheckin = null; S.promptDate = null; S.nudgeDate = today();
+  S.lastLine = line || `Fresh start from ${date}.`;
 }
 function save() {
   const t = storePath + '.tmp';
@@ -96,10 +105,10 @@ const trackById = id => P.tracks.find(t => t.id === id);
 const weekItems = (t, n) => { const w = t.weeks[n - 1]; return (w.checklist && w.checklist.length ? w.checklist : ['Week complete']).map((label, i) => ({ id: 'i' + i, label })); };
 function currentWeek(t) { for (let i = 1; i <= t.weeks.length; i++) if (!(S.weeks[wkey(t, i)] && S.weeks[wkey(t, i)].done)) return i; return t.weeks.length; }
 const doneCount = t => t.weeks.filter((_, i) => S.weeks[wkey(t, i + 1)] && S.weeks[wkey(t, i + 1)].done).length;
-const calendarWeek = () => Math.max(1, Math.floor(diffDays(S.startDate, today()) / 7) + 1);
+const calendarWeek = () => (today() < S.startDate ? 1 : Math.floor(diffDays(S.startDate, today()) / 7) + 1);
 const weekOrder = () => { const s = DAYS.indexOf(P.meta.weekStartsOn === 'sun' ? 'sun' : 'mon'); return [...DAYS.slice(s), ...DAYS.slice(0, s)]; };
 
-function tasksFor(date) {
+function baseTasksFor(date) {
   const wd = DAYS[parse(date).getDay()];
   const order = weekOrder();
   return [...dayList(P.rhythm, wd), ...(P.dates[date] || [])].map(task => {
@@ -117,6 +126,24 @@ function tasksFor(date) {
     };
   });
 }
+// ---------- categories: every heatmap is a category a task can count toward ----------
+const categories = () => Object.fromEntries(P.heatmaps.map(m => [m.id, m.name]));
+const planCat = id => { const m = P.heatmaps.find(h => !h.habit && h.tasks.includes(id)); return m ? m.id : null; };
+// does a task (by id) count toward heatmap m on the day e? Plan tasks by the plan, added tasks by their chosen category
+const counts = (e, tid, m) => (!m.habit && m.tasks.includes(tid)) || ((e && e.cats) || {})[tid] === m.id;
+
+// A day's plan = the plan file's tasks for that date, minus what was removed for that date,
+// plus subtasks and tasks added for that date in the app (S.plans[date]).
+function tasksFor(date) {
+  const c = S.plans[date] || {}, hidden = c.hidden || {}, extra = c.extra || {};
+  const base = baseTasksFor(date).filter(t => !hidden[t.id]).map(t => ({ ...t, cat: planCat(t.id),
+    subs: [...t.subs.filter(x => !hidden[x.id]), ...(extra[t.id] || []).map(x => ({ id: x.id, label: x.label, added: true }))] }));
+  const added = (c.tasks || []).map(t => ({ id: t.id, label: t.label, detail: t.note || (categories()[t.cat] || ''), min: t.min || 0, track: null, cat: t.cat, custom: true,
+    subs: t.subs.map(x => ({ id: x.id, label: x.label, added: true })) }));
+  return [...base, ...added];
+}
+const planOf = d => S.plans[d] || (S.plans[d] = { hidden: {}, extra: {}, tasks: [], seq: 0 });
+const slim = tl => tl.map(t => ({ id: t.id, label: t.label, cat: t.cat, subs: t.subs.map(x => ({ id: x.id, label: x.label })) }));
 const day = d => S.days[d] || (S.days[d] = { done: {}, subs: {}, note: '', reported: false });
 function dayScore(d) {
   const e = S.days[d]; if (!e) return 0;
@@ -135,20 +162,22 @@ const habitCount = (e, id) => (e && e.habits && e.habits[id]) || 0;
 function habitStreak(h) {
   let s = 0, d = today();
   if (habitCount(S.days[d], h.id) < h.target) d = addDays(d, -1);
-  while (habitCount(S.days[d], h.id) >= h.target) { s++; d = addDays(d, -1); }
+  while (d >= S.startDate && habitCount(S.days[d], h.id) >= h.target) { s++; d = addDays(d, -1); }
   return s;
 }
+// subtasks done + tasks done that have no subtasks + backlog items finished that day (+ the habit's count)
 function heatCount(e, m) {
   if (!e) return 0;
-  if (m.habit) return habitCount(e, m.habit);
-  const subs = e.subs || {}, keys = Object.keys(subs);
-  if (keys.length) return keys.filter(k => subs[k] && m.tasks.includes(k.split('.')[0])).length;
-  return Object.keys(e.done || {}).filter(k => e.done[k] && m.tasks.includes(k)).length * 2;
+  const sk = Object.keys(e.subs || {});
+  const subs = sk.filter(k => e.subs[k] && counts(e, k.split('.')[0], m)).length;
+  const loose = Object.keys(e.done || {}).filter(k => e.done[k] && counts(e, k, m) && !sk.some(x => x.startsWith(k + '.'))).length;
+  const credit = (e.blDone || []).filter(b => b.cat === m.id).length;
+  return subs + loose + credit + (m.habit ? habitCount(e, m.habit) : 0);
 }
 function heatStreak(m) {
   let s = 0, d = today();
   if (!heatCount(S.days[d], m)) d = addDays(d, -1);
-  while (heatCount(S.days[d], m) > 0) { s++; d = addDays(d, -1); }
+  while (d >= S.startDate && heatCount(S.days[d], m) > 0) { s++; d = addDays(d, -1); }
   return s;
 }
 
@@ -175,6 +204,10 @@ function weekOverview() {
 
 function state() {
   const t = today(), y = addDays(t, -1), cw = calendarWeek(), first = P.tracks[0] || null;
+  if (t >= S.startDate) { // keep today's plan on record for tomorrow's backlog
+    const snap = slim(tasksFor(t)), e = day(t);
+    if (JSON.stringify(e.snap) !== JSON.stringify(snap)) { e.snap = snap; save(); }
+  }
   return {
     name: name(), startDate: S.startDate, autoStart: S.autoStart, today: t, yesterday: y,
     needsCheckin: S.lastCheckin !== t,
@@ -183,7 +216,8 @@ function state() {
     todayTasks: tasksFor(t), yesterdayTasks: tasksFor(y), days: S.days, weeks: S.weeks,
     tracks: P.tracks.map(tr => ({ id: tr.id, name: tr.name, color: tr.color || null, total: tr.weeks.length, current: currentWeek(tr), done: doneCount(tr),
       weeks: tr.weeks.map((w, i) => ({ title: w.title, limitQuestion: w.limitQuestion || '', goal: w.goal || '', items: weekItems(tr, i + 1) })) })),
-    calendarWeek: cw, behind: first ? Math.max(0, Math.min(cw, first.weeks.length) - currentWeek(first)) : 0,
+    calendarWeek: cw, behind: first && t >= S.startDate ? Math.max(0, Math.min(cw, first.weeks.length) - currentWeek(first)) : 0, beforeStart: t < S.startDate,
+    backlog: backlog(), categories: categories(),
     weeklyGoals: weeklyGoals(), weekOverview: weekOverview(), shape: P.tracks.length ? 'program' : P.weeklyGoals.length ? 'weekly' : 'routine',
     streak: streak(), line: S.lastLine,
     habits: P.habits.map(h => ({ ...h, streak: habitStreak(h) })),
@@ -200,10 +234,12 @@ function state() {
 }
 
 function celebrate(kind, text) { if (kind && kind !== 'none') overlay(kind, text); }
-const taskHeatTotals = tl => Object.fromEntries(P.heatmaps.filter(m => !m.habit).map(m => [m.id, tl.filter(t => m.tasks.includes(t.id)).reduce((a, t) => a + (t.subs.length || 1), 0)]));
+const taskHeatTotals = tl => Object.fromEntries(P.heatmaps.map(m => [m.id, tl.filter(t => (!m.habit && m.tasks.includes(t.id)) || t.cat === m.id).reduce((a, t) => a + (t.subs.length || 1), 0)]));
 function afterChange(d) {
   const e = day(d), tl = tasksFor(d);
-  e.total = tl.length;
+  e.total = tl.length; e.subs = e.subs || {};
+  for (const t of tl) if (t.subs.length) e.done[t.id] = t.subs.every(x => e.subs[x.id]); // a task is done when all its subtasks are
+  e.snap = slim(tl); // what was planned that day, for the backlog
   e.heatTotals = taskHeatTotals(tl); // what each heatmap could get that day, so colour scales with the share done
   if (d === today() && e.total && dayScore(d) >= 1 && !e.fullCelebrated) {
     e.fullCelebrated = true; S.lastLine = msg('dayDone'); save();
@@ -239,6 +275,76 @@ function setHabit(d, id, { count, add, item }) {
   if (d === today() && now >= h.target && !e.habitCelebrated[id]) { e.habitCelebrated[id] = 1; save(); celebrate(P.coach.celebrations.habitTarget, (h.messages && h.messages.target) || `${h.name}: target hit for today.`); }
   else if (d === today() && now >= h.great && e.habitCelebrated[id] === 1) { e.habitCelebrated[id] = 2; save(); celebrate(P.coach.celebrations.habitTarget, (h.messages && h.messages.great) || `${h.name}: great day.`); }
   save(); return true;
+}
+
+// ---------- backlog: unfinished work from the last 14 days since the start date ----------
+function backlog() {
+  const t = today(), out = [];
+  for (let i = 14; i >= 1; i--) {
+    const d = addDays(t, -i);
+    if (d < S.startDate) continue;
+    const e = S.days[d] || {}, subs = e.subs || {}, bl = e.bl || {};
+    for (const tk of (e.snap || slim(tasksFor(d)))) {
+      const items = tk.subs.length ? tk.subs : [{ id: tk.id, label: tk.label }];
+      for (const x of items) {
+        const done = tk.subs.length ? subs[x.id] : (e.done || {})[tk.id];
+        if (!done && !bl[x.id]) out.push({ date: d, task: tk.id, taskLabel: tk.label, cat: tk.cat || ((e.cats || {})[tk.id]) || null, id: x.id, label: x.label });
+      }
+    }
+  }
+  return out;
+}
+function resolveBacklog(date, ids, action) {
+  if (!isDate(date) || date >= today() || !['done', 'skip'].includes(action)) return false;
+  const list = backlog().filter(b => b.date === date && (ids === '__all' || ids.includes(b.id)));
+  if (!list.length) return false;
+  const e = day(date), t = day(today());
+  e.bl = e.bl || {};
+  for (const b of list) {
+    e.bl[b.id] = { [action]: true, on: today() };
+    if (action === 'done') (t.blDone = t.blDone || []).push({ from: date, id: b.id, cat: b.cat });
+  }
+  save();
+  if (action === 'done' && !backlog().length) overlay('boost', 'Backlog cleared. Nothing is hanging over you now.');
+  return true;
+}
+
+// ---------- planning a day in the app ----------
+const planDateOk = d => isDate(d) && d >= today() && diffDays(today(), d) <= 31;
+function dayPlan(d) {
+  const c = S.plans[d] || {}, hidden = Object.keys(c.hidden || {}).filter(k => c.hidden[k]);
+  const names = {};
+  baseTasksFor(d).forEach(t => { names[t.id] = t.label; t.subs.forEach(x => { names[x.id] = `${t.label}: ${x.label}`; }); });
+  return { date: d, editable: planDateOk(d), tasks: tasksFor(d), hidden: hidden.map(id => ({ id, label: names[id] || id })), categories: categories() };
+}
+function planEdit(d, op) {
+  if (!planDateOk(d) || !op || typeof op !== 'object') return { ok: false, error: 'You can plan today and up to 31 days ahead.' };
+  const c = planOf(d), e = day(d), clean = v => str(v, 160).trim(), cats = categories();
+  if (op.addTask) {
+    const a = op.addTask, label = clean(a.label), cat = cats[a.category] ? a.category : null;
+    if (!label || !cat) return { ok: false, error: 'A task needs a name and a category.' };
+    if (c.tasks.length >= 20) return { ok: false, error: 'At most 20 added tasks a day.' };
+    const id = 'c' + (++c.seq);
+    const subs = (Array.isArray(a.subtasks) ? a.subtasks : String(a.subtasks || '').split('\n')).map(clean).filter(Boolean).slice(0, 20);
+    c.tasks.push({ id, label, cat, min: Math.max(0, Math.min(600, Math.round(+a.minutes || 0))), note: clean(a.note), subs: subs.map((l, j) => ({ id: `${id}.${j}`, label: l })) });
+    e.cats = e.cats || {}; e.cats[id] = cat;
+  } else if (op.addSubtask) {
+    const tid = String(op.addSubtask.task || ''), label = clean(op.addSubtask.label), t = tasksFor(d).find(x => x.id === tid);
+    if (!t || !label) return { ok: false, error: 'Pick a task and type the subtask.' };
+    const custom = c.tasks.find(x => x.id === tid);
+    if (custom) { custom.seq = (custom.seq || custom.subs.length); custom.subs.push({ id: `${tid}.${custom.seq++}`, label }); }
+    else { c.extra[tid] = c.extra[tid] || []; c.extra[tid].push({ id: `${tid}.x${++c.seq}`, label }); }
+  } else if (op.remove) {
+    const id = String(op.remove), tid = id.split('.')[0], ci = c.tasks.findIndex(x => x.id === tid);
+    if (ci >= 0 && id === tid) c.tasks.splice(ci, 1);
+    else if (ci >= 0) c.tasks[ci].subs = c.tasks[ci].subs.filter(x => x.id !== id);
+    else if (c.extra[tid] && c.extra[tid].some(x => x.id === id)) c.extra[tid] = c.extra[tid].filter(x => x.id !== id);
+    else if (baseTasksFor(d).some(t => t.id === id || t.subs.some(x => x.id === id))) c.hidden[id] = true;
+    else return { ok: false, error: 'Nothing with that id on this day.' };
+  } else if (op.restore) delete c.hidden[String(op.restore)];
+  else return { ok: false, error: 'Unknown change.' };
+  afterChange(d);
+  return { ok: true, plan: dayPlan(d) };
 }
 
 function doCheckin(p = {}) {
@@ -375,6 +481,7 @@ function summary() {
       return { id: tr.id, name: tr.name, week: n, of: tr.weeks.length, weeksDone: doneCount(tr), ref: wkey(tr, n), title: w.title, limitQuestion: w.limitQuestion || null,
         checklist: weekItems(tr, n).map(i => ({ id: i.id, label: i.label, done: !!st.items[i.id] })) }; }),
     weeklyGoals: weeklyGoals(),
+    startDate: S.startDate, backlog: backlog(),
     habits: P.habits.map(h => ({ id: h.id, name: h.name, unit: h.unit, target: h.target, today: habitCount(e, h.id), items: (e.habitLog && e.habitLog[h.id]) || [], streak: habitStreak(h) })),
     heatmapStreaks: Object.fromEntries(P.heatmaps.map(m => [m.id, heatStreak(m)])),
     last7: logDays(7), lastCoachLine: S.lastLine
@@ -400,8 +507,10 @@ function startServer() {
     if (req.method === 'GET') {
       if (u.pathname === '/status') return send(200, summary());
       if (u.pathname === '/log') return send(200, logDays(+u.searchParams.get('days') || 7));
+      if (u.pathname === '/backlog') return send(200, backlog());
+      if (u.pathname === '/plan-day') { const d = u.searchParams.get('date') || today(); return isDate(d) ? send(200, dayPlan(d)) : send(400, { error: 'date must be YYYY-MM-DD' }); }
       if (u.pathname === '/plan') return send(200, { title: P.meta.title, source: planInfo.source, errors: planInfo.errors, warnings: planInfo.warnings, plan: P });
-      if (u.pathname === '/') return send(200, { app: 'Daily Coach', version: VERSION, endpoints: ['GET /status', 'GET /log?days=7', 'GET /plan', 'POST /plan', 'POST /plan/reset', 'POST /celebrate', 'POST /boost', 'POST /scold', 'POST /message', 'POST /complete', 'POST /checkin', 'POST /week-item', 'POST /week-goal', 'POST /habit', 'POST /open', 'POST /update'] });
+      if (u.pathname === '/') return send(200, { app: 'Daily Coach', version: VERSION, endpoints: ['GET /status', 'GET /log?days=7', 'GET /plan', 'POST /plan', 'POST /plan/reset', 'POST /celebrate', 'POST /boost', 'POST /scold', 'POST /message', 'POST /complete', 'POST /checkin', 'POST /week-item', 'POST /week-goal', 'POST /habit', 'POST /open', 'POST /update', 'GET /backlog', 'POST /backlog', 'GET /plan-day?date=', 'POST /plan-day'] });
       return send(404, { error: 'not found' });
     }
     if (req.method !== 'POST') return send(405, { error: 'use GET or POST' });
@@ -431,6 +540,11 @@ function startServer() {
           ids.forEach(i => (i.includes('.') ? setSub(d, i, yes) : setTask(d, i, yes)));
           break;
         }
+        case '/backlog': {
+          if (!resolveBacklog(String(j.date || ''), j.ids === '__all' || j.all ? '__all' : [].concat(j.ids || j.id || []).map(String), j.action === 'skip' ? 'skip' : 'done')) return send(400, { error: 'nothing in the backlog matches', backlog: backlog() });
+          break;
+        }
+        case '/plan-day': { const r = planEdit(isDate(j.date) ? j.date : today(), j); if (!r.ok) return send(400, r); refreshWin(); return send(200, r); }
         case '/checkin': { const r = doCheckin({ date: j.date, done: j.done, note: j.note, habits: j.habits }); refreshWin(); return send(200, { ok: true, verdict: r.verdict }); }
         case '/week-item': {
           const [tid, n] = parseWeekRef(j.week, j.track, j.weekNumber);
@@ -532,13 +646,17 @@ ipcMain.handle('habit', (_, d, id, o) => { if (isDate(d)) setHabit(d, String(id)
 ipcMain.handle('weekItem', (_, tid, n, item, v) => { setWeekItem(tid, n, item, v); return state(); });
 ipcMain.handle('weekGoal', (_, item, v) => { setWeekGoal(String(item), v); return state(); });
 ipcMain.handle('checkin', (_, p) => doCheckin(p || {}));
+ipcMain.handle('backlog', (_, d, ids, action) => { resolveBacklog(d, ids === '__all' ? '__all' : [].concat(ids || []).map(String), action); return state(); });
+ipcMain.handle('dayPlan', (_, d) => (isDate(d) ? dayPlan(d) : null));
+ipcMain.handle('planEdit', (_, d, op) => { const r = planEdit(d, op); refreshWin(); return r; });
+ipcMain.handle('startFresh', (_, d) => { if (isDate(d) && diffDays(today(), d) <= 60 && diffDays(d, today()) <= 365) { startFresh(d); save(); } return state(); });
 ipcMain.handle('importPlan', (_, text) => installPlan(String(text || '')));
 ipcMain.handle('resetPlan', () => resetPlan());
 ipcMain.handle('checkUpdate', () => checkForUpdates(true));
 ipcMain.handle('applyUpdate', () => applyUpdate());
 ipcMain.handle('settings', (_, s = {}) => {
   if (str(s.name, 40).trim()) S.name = str(s.name, 40).trim();
-  if (isDate(s.startDate) && s.startDate <= today()) S.startDate = s.startDate;
+  if (isDate(s.startDate) && diffDays(today(), s.startDate) <= 60) S.startDate = s.startDate;
   if (typeof s.autoStart === 'boolean') { S.autoStart = s.autoStart; applyLogin(); }
   save(); return state();
 });

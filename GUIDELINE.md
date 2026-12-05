@@ -246,7 +246,11 @@ Warnings (the plan still loads): a task with neither `subtasks` nor a `track`; u
 - **Rest days are fine.** Leave a weekday out of `rhythm`.
 - **Long plans in batches.** For 20+ weeks, generate track and week titles first, then the `days` in batches, and merge.
 
-## 9. Updating a plan later
+## 9. Day-to-day changes happen in the app
+
+The plan file is the long-term structure. Day-to-day tweaks don't need a new file: in the app's **Plan** tab you can add tasks (choosing which heatmap they count toward), add or remove subtasks, and remove tasks for any day up to a month ahead, and add subtasks straight from the Today screen. Unfinished work goes to a **Backlog** the next day. None of this changes the plan file.
+
+## 10. Updating a plan later
 
 Load the new file the same way. Keep track ids and the order of existing weeks the same, and progress lines up. You can add weeks at the end, rewrite subtasks or change the rhythm at any time. In Claude Code you can also install a plan directly:
 

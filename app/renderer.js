@@ -13,6 +13,8 @@ const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good mor
 const dkey = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const prevToday = {};
+const heatById = id => (st.heatmaps || []).find(m => m.id === id);
+const catColor = id => { const m = heatById(id); return m ? pal(m)[2] : '#8892b0'; };
 const NAMED = {
   ocean:  { h: 217, dark: ['#0b2a5c', '#1f5fbf', '#4f9dff', '#b8dcff'], light: ['#cfe3ff', '#7fb2ff', '#2f6fe0', '#0b2f80'] },
   grape:  { h: 268, dark: ['#2a1352', '#5b2bb3', '#9a6bff', '#e2d2ff'], light: ['#e9e0ff', '#b79bff', '#7a45e6', '#2e0f6e'] },
@@ -33,12 +35,13 @@ function streakStats(m) {
   const end = new Date(); end.setHours(0, 0, 0, 0);
   let best = 0, run = 0, runStart = null, bestStart = null, bestEnd = null;
   for (let i = 364; i >= 0; i--) { const d = new Date(end); d.setDate(d.getDate() - i); const k = dkey(d);
-    if ((m.counts[k] || 0) > 0) { if (!run) runStart = k; run++; if (run > best) { best = run; bestStart = runStart; bestEnd = k; } } else run = 0; }
+    if (k >= st.startDate && (m.counts[k] || 0) > 0) { if (!run) runStart = k; run++; if (run > best) { best = run; bestStart = runStart; bestEnd = k; } } else run = 0; }
   return { best, bestStart, bestEnd };
 }
 
 async function refresh() {
   st = await coach.state();
+  if (view.tab === 'plan' && view.planDate) view.plan = await coach.dayPlan(view.planDate);
   if (st.needsCheckin && !ci.open) {
     ci.open = true; ci.step = st.needsReport ? 0 : 1; ci.verdict = null; ci.note = '';
     const y = st.days[st.yesterday] || {}; ci.done = { ...(y.done || {}) }; ci.habits = { ...(y.habits || {}) };
@@ -51,13 +54,15 @@ function header() {
   const first = st.tracks[0], wg = st.weeklyGoals;
   $('#top').innerHTML = `
   <div><h1>${greet()}, ${esc(st.name)}</h1>
-  <p>${esc(st.plan.title)} · ${first ? `calendar week ${Math.min(st.calendarWeek, first.total)} of ${first.total}` : `week of ${fmt(wg.start)}`}</p></div>
+  <p>${esc(st.plan.title)} · ${st.beforeStart ? `starts ${fmt(st.startDate)}` : first ? `calendar week ${Math.min(st.calendarWeek, first.total)} of ${first.total}` : `week of ${fmt(wg.start)}`}</p></div>
   <div class="stats">
     <div class="stat fire"><b>${st.streak}</b><span>day streak</span></div>
     ${st.tracks.slice(0, 3).map(t => `<div class="stat"><b>${t.done}/${t.total}</b><span>${esc(t.name)}</span></div>`).join('')}
     ${wg.items.length ? `<div class="stat"><b>${wg.items.filter(i => i.done).length}/${wg.items.length}</b><span>weekly goals</span></div>` : ''}
+    <div class="stat ${st.backlog.length ? 'warnstat' : ''}"><b>${st.backlog.length}</b><span>in backlog</span></div>
     ${!first ? `<div class="stat"><b>${st.weekOverview.reduce((a, d) => a + d.done, 0)}/${st.weekOverview.reduce((a, d) => a + d.total, 0)}</b><span>tasks this week</span></div>` : ''}
   </div>
+  ${st.beforeStart ? `<div class="startnote">Your plan starts on <b>${fmt(st.startDate)}</b>. Until then it's warm-up: try things out, plan your first days in the Plan tab. Nothing counts yet.</div>` : ''}
   ${st.update && st.update.status === 'ready' ? `<div class="upd"><span><b>Update ${esc(st.update.latest)} is ready.</b> ${esc(st.update.notes)}</span><button class="btn primary small" id="updGo">Restart to update</button></div>` : ''}
   ${st.plan.errors.length ? `<div class="warn">${esc(st.plan.errors[0])} See History &amp; settings → Your plan.</div>` : ''}
   ${st.behind > 0 ? `<div class="warn">You're ${plural(st.behind, 'week')} behind the calendar on ${esc(first.name)}. Finish week ${first.current} before you start anything new.</div>` : ''}`;
@@ -68,8 +73,9 @@ function taskBlock(date, t, e) {
   const subs = e.subs || {}, n = t.subs.filter(x => subs[x.id]).length, done = !!(e.done || {})[t.id];
   return `<div class="tblock ${done ? 'done' : ''}">
   <label class="task head"><input type="checkbox" class="tt" data-date="${date}" data-id="${esc(t.id)}" ${done ? 'checked' : ''}>
-  <div><div class="t">${esc(t.label)}</div><div class="d">${esc(t.detail)}</div></div><div class="m">${t.subs.length ? `${n}/${t.subs.length} · ` : ''}${t.min ? t.min + ' min' : ''}</div></label>
-  ${t.subs.length ? `<div class="subs">${t.subs.map(x => `<label class="sub ${subs[x.id] ? 'done' : ''}"><input type="checkbox" class="st" data-date="${date}" data-id="${esc(x.id)}" ${subs[x.id] ? 'checked' : ''}><span>${esc(x.label)}</span></label>`).join('')}</div>` : ''}</div>`;
+  <div><div class="t">${esc(t.label)} ${t.custom ? `<span class="ctag"><i style="background:${catColor(t.cat)}"></i>${esc(st.categories[t.cat] || '')}</span>` : ''}</div><div class="d">${esc(t.detail)}</div></div><div class="m">${t.subs.length ? `${n}/${t.subs.length} · ` : ''}${t.min ? t.min + ' min' : ''}</div></label>
+  ${t.subs.length ? `<div class="subs">${t.subs.map(x => `<label class="sub ${subs[x.id] ? 'done' : ''}"><input type="checkbox" class="st" data-date="${date}" data-id="${esc(x.id)}" ${subs[x.id] ? 'checked' : ''}><span>${esc(x.label)}</span></label>`).join('')}</div>` : ''}
+  ${date === st.today ? `<div class="dadd tadd"><input type="text" class="tsub" data-task="${esc(t.id)}" placeholder="Add a subtask" maxlength="160"><button class="btn small" data-taddsub="${esc(t.id)}">Add</button></div>` : ''}</div>`;
 }
 function habitCard(h) {
   const e = st.days[st.today] || {}, n = (e.habits || {})[h.id] || 0, list = (e.habitLog || {})[h.id] || [];
@@ -81,6 +87,57 @@ function habitCard(h) {
     ${list.length ? `<ul class="dlist">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
   </section>`;
 }
+function backlogCard() {
+  const B = st.backlog; if (!B.length) return '';
+  const byDate = {};
+  B.forEach(b => { (byDate[b.date] = byDate[b.date] || []).push(b); });
+  return `<section class="card blcard"><h2>Backlog <span class="pill">${B.length}</span></h2>
+    <p class="k" style="margin-top:0">Left over from earlier days. Finishing one counts on today's heatmap.</p>
+    ${Object.keys(byDate).sort().map(d => `<div class="blday"><div class="blhead"><b>${fmt(d)}</b><span>
+      <button class="btn small" data-bl="${d}" data-blid="__all" data-act="done">All done</button>
+      <button class="btn small" data-bl="${d}" data-blid="__all" data-act="skip">Skip all</button></span></div>
+      ${byDate[d].map(b => `<div class="blitem"><i style="background:${catColor(b.cat)}"></i><div>${b.taskLabel !== b.label ? `<div class="d">${esc(b.taskLabel)}</div>` : ''}<div>${esc(b.label)}</div></div>
+        <span class="blbtns"><button class="btn small primary" data-bl="${d}" data-blid="${esc(b.id)}" data-act="done">Done</button><button class="btn small" data-bl="${d}" data-blid="${esc(b.id)}" data-act="skip">Skip</button></span></div>`).join('')}
+    </div>`).join('')}</section>`;
+}
+
+// ---------- Plan tab ----------
+async function loadPlan() { view.plan = await coach.dayPlan(view.planDate); render(); }
+function planView() {
+  const P = view.plan, t = st.today, plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return dkey(d); };
+  const tm = plusDays(1), max = plusDays(31), cats = Object.entries(st.categories);
+  return `<div class="pbar">
+    <button class="hpill ${P.date === t ? 'on' : ''}" data-pdate="${t}">Today</button>
+    <button class="hpill ${P.date === tm ? 'on' : ''}" data-pdate="${tm}">Tomorrow</button>
+    <label class="pdate"><span class="k" style="margin:0">Another day</span><input type="date" id="pDate" min="${t}" max="${max}" value="${P.date}"></label>
+  </div>
+  <div class="tgrid">
+  <section class="card"><h2>Plan for ${fmt(P.date)}</h2>
+    <p class="k" style="margin-top:0">Changes apply to this day only. Your plan file stays as it is.</p>
+    ${P.tasks.length ? '' : '<p class="k">Nothing planned for this day yet. Add a task on the right.</p>'}
+    ${P.tasks.map(tk => `<div class="ptask">
+      <div class="phead"><i style="background:${catColor(tk.cat)}"></i><div><div class="t">${esc(tk.label)}</div><div class="d">${esc(st.categories[tk.cat] || 'No heatmap')}${tk.min ? ` · ${tk.min} min` : ''}</div></div>
+        <button class="btn small" data-premove="${esc(tk.id)}">Remove task</button></div>
+      ${tk.subs.length ? `<ul class="psubs">${tk.subs.map(x => `<li><span>${esc(x.label)}</span><button class="x" data-premove="${esc(x.id)}" aria-label="Remove subtask" title="Remove">×</button></li>`).join('')}</ul>` : ''}
+      <div class="dadd"><input type="text" class="psub" data-task="${esc(tk.id)}" placeholder="Add a subtask" maxlength="160"><button class="btn small" data-paddsub="${esc(tk.id)}">Add</button></div>
+    </div>`).join('')}
+    ${P.hidden.length ? `<div class="k">Removed for this day</div><div class="phidden">${P.hidden.map(h => `<span>${esc(h.label)} <button class="btn small" data-prestore="${esc(h.id)}">Restore</button></span>`).join('')}</div>` : ''}
+    <div id="pMsg"></div>
+  </section>
+  <section class="card"><h2>Add a task</h2>
+    <label class="f"><span>Task</span><input type="text" id="pLabel" maxlength="160" placeholder="e.g. Revise Kafka consumer groups"></label>
+    ${cats.length ? `<label class="f"><span>Category (which heatmap it counts on)</span><select id="pCat">${cats.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select></label>` : ''}
+    <label class="f"><span>Minutes</span><input type="number" id="pMin" min="0" max="600" value="30" style="max-width:120px"></label>
+    <label class="f"><span>Subtasks, one per line (optional)</span><textarea id="pSubs"></textarea></label>
+    <div class="actions"><button class="btn primary" id="pAdd">Add to ${fmt(P.date)}</button></div>
+  </section></div>`;
+}
+async function planDo(op) {
+  const r = await coach.planEdit(view.plan.date, op);
+  if (r.ok) { view.plan = r.plan; st = await coach.state(); render(); }
+  else { const m = $('#pMsg'); if (m) m.innerHTML = `<div class="errs">${esc(r.error)}</div>`; }
+}
+
 function today() {
   const e = st.days[st.today] || { done: {}, subs: {} };
   const tasks = st.todayTasks, n = tasks.filter(t => (e.done || {})[t.id]).length;
@@ -91,8 +148,9 @@ function today() {
   <section class="card"><h2>Today · ${fmt(st.today)}</h2>
     ${tasks.length ? `<div class="k">${n} of ${plural(tasks.length, 'task')}${stot ? ` · ${sn} of ${stot} subtasks` : ''}${mins ? ` · ${mins} minutes planned` : ''}</div><div class="bar"><i style="width:${(stot ? sn / stot : tasks.length ? n / tasks.length : 0) * 100}%"></i></div>
     ${tasks.map(t => taskBlock(st.today, t, e)).join('')}` : '<p class="k">Rest day. Nothing planned today.</p>'}
+    <div class="actions" style="justify-content:flex-start"><button class="btn small" data-tab="plan" data-plandate="${st.today}">Edit today's plan</button><button class="btn small" data-tab="plan" data-plandate="tomorrow">Plan tomorrow</button></div>
   </section>
-  <div class="col">${st.habits.map(habitCard).join('')}
+  <div class="col">${backlogCard()}${st.habits.map(habitCard).join('')}
   <section class="card"><h2>Coach says</h2>
     <p class="line">${esc(st.line || 'Show up today. That is the whole trick.')}</p>
     ${lq ? `<div class="k">This week's key question</div><div class="q">${esc(lq)}</div><div class="k">Answer it out loud before the week ends. If you can't, the week isn't done.</div>` : ''}
@@ -111,7 +169,7 @@ function graph(m) {
   for (const d = new Date(start); d <= end || d.getDay() !== 0; d.setDate(d.getDate() + 1)) {
     if (d.getDay() === 0) { if (d.getMonth() !== lastM && d.getDate() <= 7) { months.push([col + 1, d.toLocaleDateString(undefined, { month: 'short' })]); lastM = d.getMonth(); } col++; }
     if (d > end) { cells.push('<i class="g-x"></i>'); continue; }
-    const k = dkey(d), c = m.counts[k] || 0; total += c; if (c) active++;
+    const k = dkey(d), c = k < st.startDate ? 0 : (m.counts[k] || 0); total += c; if (c) active++;
     const tot = m.habit ? m.full : (m.totals[k] || m.levels[3]), r = c ? Math.min(1, c / tot) : 0, isToday = k === st.today;
     const bump = isToday && prevToday[m.id] !== undefined && c > prevToday[m.id];
     if (isToday) prevToday[m.id] = c;
@@ -217,9 +275,12 @@ function history() {
   </section>
   <section class="card"><h2>Settings</h2>
     <label class="f"><span>Your name</span><input type="text" id="sName" value="${esc(st.name)}"></label>
-    <label class="f"><span>Plan start date (sets the calendar week)</span><input type="date" id="sStart" value="${st.startDate}"></label>
+    <label class="f"><span>Plan start date (sets the calendar week; can be up to 60 days ahead)</span><input type="date" id="sStart" value="${st.startDate}"></label>
     <label class="task"><input type="checkbox" id="sAuto" ${st.autoStart ? 'checked' : ''}><div><div class="t">Start with my computer</div><div class="d">Opens your morning check-in when you log in</div></div></label>
     <div class="actions"><button class="btn primary" id="sSave">Save settings</button></div>
+    <div class="k">Start fresh</div>
+    <p class="d" style="color:var(--mute);margin:0 0 8px">Archives your progress (nothing is deleted) and restarts the plan from the date above: week 1, empty heatmaps, empty backlog.</p>
+    <button class="btn small ${view.freshArm ? 'primary' : ''}" id="sFresh">${view.freshArm ? 'Yes, archive my progress and start fresh' : 'Start fresh from this date'}</button>
     <div class="k">Preview the overlays</div>
     <div class="actions" style="justify-content:flex-start">${['fireworks', 'confetti', 'boost', 'scold'].map(k => `<button class="btn small" data-test="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
     <div class="k">Version</div>
@@ -265,6 +326,11 @@ function render() {
   if (view.tab === 'today') v.innerHTML = today();
   else if (view.tab === 'week') v.innerHTML = `<div class="grid">${goalsCard()}${overviewCard()}${st.tracks.map(weekCard).join('')}</div>`;
   else if (view.tab === 'journey') v.innerHTML = journey();
+  else if (view.tab === 'plan') {
+    if (!view.planDate) view.planDate = st.today;
+    if (!view.plan || view.plan.date !== view.planDate) { v.innerHTML = '<p class="k">Loading…</p>'; loadPlan(); }
+    else v.innerHTML = planView();
+  }
   else v.innerHTML = history();
   modal();
 }
@@ -285,6 +351,7 @@ document.addEventListener('change', async e => {
     else $('#planMsg').innerHTML = `<div class="errs"><b>That plan wasn't loaded. Fix these and try again:</b><ul>${r.errors.slice(0, 25).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${r.errors.length > 25 ? `<p>…and ${r.errors.length - 25} more.</p>` : ''}</div>`;
   }
 });
+document.addEventListener('change', e => { if (e.target.id === 'pDate' && e.target.value) { view.planDate = e.target.value; render(); } });
 document.addEventListener('input', e => {
   if (e.target.id === 'ciNote') ci.note = e.target.value;
   if (e.target.classList.contains('cih')) ci.habits[e.target.dataset.habit] = e.target.value;
@@ -301,12 +368,28 @@ document.addEventListener('touchstart', e => { if (e.target.closest('.stage')) t
 document.addEventListener('touchend', e => { if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null; if (Math.abs(dx) > 50) turnTo(view.heat + (dx < 0 ? 1 : -1)); });
 document.addEventListener('keydown', e => {
   if (view.tab === 'today' && !ci.open && !e.target.closest('input,textarea') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); turnTo(view.heat + (e.key === 'ArrowRight' ? 1 : -1)); return; }
+  if (e.key === 'Enter' && e.target.classList.contains('tsub')) document.querySelector(`[data-taddsub="${e.target.dataset.task}"]`).click();
+  if (e.key === 'Enter' && e.target.classList.contains('psub')) document.querySelector(`[data-paddsub="${e.target.dataset.task}"]`).click();
   if (e.target.classList.contains('hname') && e.key === 'Enter') document.querySelector(`[data-hlog="${e.target.dataset.habit}"]`).click();
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'themeBtn') { theme = theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('theme', theme); } catch {} applyTheme(); render(); return; }
-  if (b.dataset.tab) { view.tab = b.dataset.tab; render(); }
+  if (b.dataset.tab) {
+    if (b.dataset.plandate) { const d = new Date(); if (b.dataset.plandate === 'tomorrow') d.setDate(d.getDate() + 1); view.planDate = b.dataset.plandate === 'tomorrow' ? dkey(d) : b.dataset.plandate; }
+    view.tab = b.dataset.tab; render(); }
+  else if (b.dataset.bl) { st = await coach.backlog(b.dataset.bl, b.dataset.blid, b.dataset.act); render(); }
+  else if (b.dataset.pdate) { view.planDate = b.dataset.pdate; render(); }
+  else if (b.dataset.premove) planDo({ remove: b.dataset.premove });
+  else if (b.dataset.prestore) planDo({ restore: b.dataset.prestore });
+  else if (b.dataset.paddsub) { const inp = document.querySelector(`.psub[data-task="${b.dataset.paddsub}"]`), v = inp.value.trim(); if (v) planDo({ addSubtask: { task: b.dataset.paddsub, label: v } }); }
+  else if (b.dataset.taddsub) {
+    const inp = document.querySelector(`.tsub[data-task="${b.dataset.taddsub}"]`), v = inp.value.trim();
+    if (v) { await coach.planEdit(st.today, { addSubtask: { task: b.dataset.taddsub, label: v } }); st = await coach.state(); render(); const again = document.querySelector(`.tsub[data-task="${b.dataset.taddsub}"]`); if (again) again.focus(); } }
+  else if (b.id === 'pAdd') planDo({ addTask: { label: $('#pLabel').value, category: $('#pCat') ? $('#pCat').value : '', minutes: +$('#pMin').value, subtasks: $('#pSubs').value } });
+  else if (b.id === 'sFresh') {
+    if (!view.freshArm) { view.freshArm = true; render(); return; }
+    view.freshArm = false; ci.open = false; st = await coach.startFresh($('#sStart').value || st.startDate); render(); }
   else if (b.dataset.heat !== undefined) turnTo(+b.dataset.heat);
   else if (b.dataset.turn) turnTo(view.heat + +b.dataset.turn);
   else if (b.dataset.anim) { anim = b.dataset.anim; try { localStorage.setItem('heatAnim', anim); } catch {} const sg = $('#stage'); if (sg) sg.dataset.anim = anim; document.querySelectorAll('.btn[data-anim]').forEach(x => x.classList.toggle('sel', x.dataset.anim === anim)); turnTo(view.heat + 1); }
