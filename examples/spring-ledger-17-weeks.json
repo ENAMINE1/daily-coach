@@ -1,0 +1,1398 @@
+{
+ "$schema": "../app/plan.schema.json",
+ "schemaVersion": 1,
+ "meta": {
+  "title": "Spring depth + payments ledger (17 weeks)",
+  "weekStartsOn": "mon",
+  "description": "17 weeks: Spring internals learned by building a double-entry payments ledger (Postgres, Kafka, outbox), DDIA ch 5\u20139, DSA patterns. Weekdays 4 h (DSA 7:00, build 8:30, read 20:00). Every other weekend is a 7 h study weekend; the rest are off. Fridays and weeks 9 and 15 are buffers. The study weekends are listed under `dates` for Feb\u2013May 2027: change those dates to your own."
+ },
+ "schedule": {
+  "checkinFrom": "07:00",
+  "nudgeAt": "20:30"
+ },
+ "tracks": [
+  {
+   "id": "program",
+   "name": "Spring + Ledger",
+   "color": "#4f9dff",
+   "weeks": [
+    {
+     "title": "W1 \u00b7 Setup + IoC container",
+     "goal": "Ledger skeleton running; you can explain how Spring creates and wires beans.",
+     "limitQuestion": "What happens, step by step, between SpringApplication.run() and your first bean being ready?",
+     "dsa": "Arrays & hashing",
+     "learn": "Spring reference \u2192 Core \u2192 The IoC Container: introduction, bean overview, dependencies",
+     "checklist": [
+      "Ledger runs with Postgres in Docker",
+      "Account create/read endpoints, written without AI",
+      "2 pitfall tests in spring-pitfalls",
+      "DSA: 8+ problems on arrays & hashing",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Create repo 'ledger' (Spring Boot 3, Java 21) \u2014 type the setup yourself",
+        "docker-compose.yml with Postgres; the app connects on startup",
+        "Create repo 'spring-pitfalls' with an empty test module"
+       ],
+       [
+        "Plain-Java DI demo: wire 3 classes by hand, no Spring",
+        "Rewrite it with AnnotationConfigApplicationContext; note what Spring did for you"
+       ],
+       [
+        "Account entity + JPA repository (id, owner, currency, balance in minor units)",
+        "POST /accounts and GET /accounts/{id}, written by hand"
+       ],
+       [
+        "Pitfall test: two beans of the same type \u2192 NoUniqueBeanDefinitionException; fix with @Primary, then @Qualifier",
+        "Pitfall test: two beans with the same name \u2192 read the override error; find the property that controls it"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Log every lifecycle callback in a demo bean (constructor, @PostConstruct, InitializingBean, @PreDestroy)",
+        "Integration test for the account endpoints with @SpringBootTest"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Refactor: DTOs vs entities, input validation with @Valid",
+        "On paper: how a request flows from DispatcherServlet to your repository"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W2 \u00b7 Bean lifecycle, scopes & wiring",
+     "goal": "You know when Spring beans are created, shared and destroyed \u2014 and the bugs that follow.",
+     "limitQuestion": "Why is injecting a prototype bean into a singleton a bug, and how do you fix it?",
+     "dsa": "Two pointers",
+     "learn": "Spring reference: bean scopes + customizing the nature of a bean (lifecycle callbacks)",
+     "checklist": [
+      "4 pitfall tests (race, prototype, circular, BeanPostProcessor)",
+      "AccountService fully unit-tested",
+      "Career: list 3 teams or companies that use Kafka / microservices",
+      "DSA: 8+ two-pointer problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Pitfall: singleton with a mutable counter field, hit it from 50 threads \u2014 watch the race",
+        "Fix it 3 ways: stateless, AtomicLong, request scope"
+       ],
+       [
+        "Pitfall: prototype injected into a singleton \u2014 prove you only ever get one instance",
+        "Fix with ObjectProvider or @Lookup"
+       ],
+       [
+        "Ledger: AccountService with constructor injection only; write why not field injection",
+        "Unit tests for AccountService with Mockito"
+       ],
+       [
+        "Pitfall: circular dependency between two services \u2014 read the startup error",
+        "Break the cycle by redesigning (not @Lazy); note why"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Global errors: @RestControllerAdvice + problem-details responses",
+        "Custom validation annotation for currency codes"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Write a BeanPostProcessor that logs every bean Spring creates",
+        "Count your app's beans and figure out where the surprising ones come from"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W3 \u00b7 Auto-configuration + Java collections",
+     "goal": "Spring Boot's 'magic' stops being magic.",
+     "limitQuestion": "How does Spring Boot decide to create a DataSource bean for you, and how do you stop it?",
+     "dsa": "Sliding window",
+     "learn": "Spring Boot reference: auto-configuration + creating your own auto-configuration; HashMap internals",
+     "checklist": [
+      "Custom starter with an override test",
+      "Transfer endpoint with validation",
+      "Toy HashMap written from memory",
+      "DSA: 8+ sliding-window problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Run the app with --debug and read the auto-configuration report",
+        "Pick 3 auto-configs (DataSource, Jackson, JPA) and find their @Conditional rules"
+       ],
+       [
+        "Build a tiny starter: AuditLogger with @ConditionalOnProperty + @ConditionalOnMissingBean",
+        "Test: defining your own AuditLogger bean replaces the starter's"
+       ],
+       [
+        "Ledger: Transfer entity + POST /transfers (debit one account, credit another), no concurrency yet",
+        "Reject same-account, negative and cross-currency transfers"
+       ],
+       [
+        "Java: write a toy HashMap (buckets, resize at 0.75 load) in one hour",
+        "Compare with java.util.HashMap: hash spreading, treeified buckets"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Profiles (dev/test) + @ConfigurationProperties for transfer limits",
+        "Integration tests for the transfer validation rules"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Read the ConcurrentHashMap overview; note how it differs from synchronizedMap",
+        "Write 5 Q&As on auto-configuration"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W4 \u00b7 AOP & proxies",
+     "goal": "You understand the proxy behind @Transactional, @Async and every aspect.",
+     "limitQuestion": "Why does calling a @Transactional method from another method in the same class skip the transaction?",
+     "dsa": "Prefix sums + mixed array review",
+     "learn": "Spring reference: AOP concepts + proxying mechanisms (JDK vs CGLIB)",
+     "checklist": [
+      "Self-invocation + @Async pitfall tests",
+      "Hand-written JDK proxy",
+      "Career: message 1 engineer at a target company",
+      "DSA: 8+ problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Write a @Timed aspect that logs method duration for services",
+        "Print a bean's runtime class and spot the CGLIB proxy"
+       ],
+       [
+        "Pitfall: self-invocation \u2014 prove the aspect doesn't run for an internal call",
+        "Fix by moving the method to another bean; note why AopContext is a smell"
+       ],
+       [
+        "Pitfall: internally called @Async method runs synchronously \u2014 prove it with thread names",
+        "Configure a bounded ThreadPoolTaskExecutor for @Async"
+       ],
+       [
+        "Ledger: audit aspect that records who called each transfer",
+        "Test the aspect with @SpringBootTest"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Write a JDK dynamic proxy by hand (java.lang.reflect.Proxy)",
+        "Compare it with what Spring generates"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Month review: re-read your whole pitfalls repo",
+        "Record a 5-min explanation of proxies (future video material)"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W5 \u00b7 @Transactional deep dive + double-entry",
+     "goal": "Money moves as balanced journal entries, and you know exactly when transactions roll back.",
+     "limitQuestion": "Which exceptions roll back a @Transactional method by default, and what does REQUIRES_NEW do to the outer transaction?",
+     "dsa": "Binary search basics",
+     "learn": "Spring reference: transaction management (declarative, propagation, rollback rules)",
+     "checklist": [
+      "Double-entry schema with Flyway",
+      "4 transaction pitfall tests",
+      "README: balance design decision",
+      "DSA: 8+ binary search problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Design the double-entry schema: journal_entry + posting (lines must sum to zero)",
+        "Flyway migration V1 for it"
+       ],
+       [
+        "Transfer = one journal entry with two postings, inside @Transactional",
+        "Reject entries whose postings don't sum to zero"
+       ],
+       [
+        "Pitfall: a checked exception doesn't roll back \u2014 prove it, then fix with rollbackFor",
+        "Pitfall: catching and swallowing an exception inside the transaction"
+       ],
+       [
+        "Pitfall: a REQUIRES_NEW audit row survives the outer rollback \u2014 prove it",
+        "Pitfall: @Transactional on a private method"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Balance = sum of postings: write the query; compare with a cached balance column",
+        "Pick one and write why in the README"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Postgres docs: transaction isolation, all four levels",
+        "Write down which anomaly each level allows"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W6 \u00b7 Isolation, locking & concurrent transfers",
+     "goal": "Concurrent transfers can never create or destroy money.",
+     "limitQuestion": "Two transfers debit the same account at the same time. Walk through how your code prevents a negative balance.",
+     "dsa": "Binary search on answer",
+     "learn": "DDIA ch 7 (Transactions): weak isolation, lost updates, write skew",
+     "checklist": [
+      "Stress test passes, money invariant holds",
+      "Locking comparison in README",
+      "Career: 1 coffee chat with an engineer at a target company",
+      "DSA: 8+ problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Testcontainers: real Postgres in integration tests",
+        "Stress test: 100 threads \u00d7 random transfers between 10 accounts"
+       ],
+       [
+        "Watch the lost-update bug (money changes or balances go negative)",
+        "Fix 1: SELECT \u2026 FOR UPDATE, locking accounts in id order"
+       ],
+       [
+        "Fix 2: optimistic locking with @Version + retry",
+        "Compare throughput of both fixes"
+       ],
+       [
+        "Pitfall: deadlock when transfers lock A\u2192B and B\u2192A \u2014 reproduce, then fix with ordering",
+        "Invariant test: total money in the system never changes"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Try SERIALIZABLE: handle serialization failures with retry",
+        "README table: pessimistic vs optimistic vs serializable"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Finish DDIA ch 7",
+        "Write 5 Q&As on isolation anomalies"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W7 \u00b7 JPA & Hibernate pitfalls",
+     "goal": "You can spot and fix the database mistakes Spring makes easy.",
+     "limitQuestion": "What is the N+1 problem, how do you detect it, and what are two ways to fix it?",
+     "dsa": "Stacks & monotonic stack",
+     "learn": "Vlad Mihalcea's High-Performance Java Persistence (fetching chapters) or his blog posts on N+1 and open-in-view",
+     "checklist": [
+      "N+1 found and fixed two ways",
+      "open-in-view off, nothing broken",
+      "Keyset pagination + indexes",
+      "DSA: 8+ stack problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Turn on SQL logging + Hibernate statistics",
+        "Build GET /accounts/{id}/statement (postings with their journal entries)"
+       ],
+       [
+        "Find the N+1 in the statement endpoint; fix with a fetch join",
+        "Fix again with a DTO projection; compare the queries"
+       ],
+       [
+        "Pitfall: LazyInitializationException outside a transaction \u2014 reproduce it",
+        "Turn spring.jpa.open-in-view off and fix whatever breaks"
+       ],
+       [
+        "Pitfall: dirty checking \u2014 change an entity without save() and watch the UPDATE",
+        "Keyset pagination for statements; write why not offset"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "HikariCP: stress test with pool size 2 vs 10; read the timeouts",
+        "Add indexes for statement queries; check EXPLAIN ANALYZE"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Write 5 Q&As on JPA pitfalls",
+        "Answer last week's limit question again"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W8 \u00b7 Idempotency + Java concurrency",
+     "goal": "Retries are safe, and java.util.concurrent feels familiar.",
+     "limitQuestion": "A client times out and retries the same transfer. Why can't it be applied twice?",
+     "dsa": "Linked lists",
+     "learn": "Java Concurrency in Practice ch 1\u20135",
+     "checklist": [
+      "Idempotent transfers under concurrent retries",
+      "Bounded blocking queue from scratch",
+      "Career: 1 more coffee chat",
+      "DSA: 8+ linked-list problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "idempotency_key table (key, request hash, response) with a unique constraint",
+        "POST /transfers requires an Idempotency-Key header"
+       ],
+       [
+        "Same key + same body \u2192 stored response; same key + different body \u2192 422",
+        "Test: 20 threads send the same key at once \u2014 exactly one transfer"
+       ],
+       [
+        "Java: ExecutorService, Future, CompletableFuture \u2014 combine 3 parallel balance lookups",
+        "Try virtual threads in the stress-test client"
+       ],
+       [
+        "CountDownLatch + Semaphore: write a rate-limited client",
+        "Interview classic: bounded blocking queue with wait/notify"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "README v1: architecture diagram, how to run, design decisions",
+        "Clean up tests and package structure"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Finish JCiP ch 1\u20135 notes",
+        "Checkpoint: list what's still unclear about Spring"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W9 \u00b7 BUFFER week",
+     "goal": "Catch up. If you're on track, go lighter and recover.",
+     "limitQuestion": "Can you explain every class in your ledger without looking at it?",
+     "dsa": "Re-solve week: every flagged problem",
+     "learn": "DDIA ch 5 (Replication), first half",
+     "checklist": [
+      "Weeks 1\u20138 checklists all ticked",
+      "Pitfalls repo has an index",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Buffer: finish unfinished checklist items from weeks 1\u20138"
+       ],
+       [
+        "Buffer: keep catching up",
+        "If caught up: read your code top to bottom; rewrite anything you can't explain"
+       ],
+       [
+        "Light: tidy the pitfalls repo and add an index README"
+       ],
+       [
+        "Light: rest or read ahead"
+       ],
+       [
+        "Plan April: Kafka setup checklist"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Catch up or rest"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Catch up or rest",
+        "Plan next week"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W10 \u00b7 Kafka fundamentals",
+     "goal": "Events flow from the ledger, and you can show why the naive way loses them.",
+     "limitQuestion": "What does a consumer group do, and what happens to ordering when a topic has 6 partitions?",
+     "dsa": "Heaps & top-K",
+     "learn": "DDIA ch 5 second half; Kafka docs: introduction + design (topics, partitions, consumer groups)",
+     "checklist": [
+      "Kafka in compose, events flowing",
+      "Dual-write bug reproduced + documented",
+      "Per-account ordering demonstrated",
+      "DSA: 8+ heap problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Add Kafka to docker-compose (KRaft mode)",
+        "CLI: create a topic, produce, consume"
+       ],
+       [
+        "Spring Kafka: publish TransferCompleted after a transfer (naive)",
+        "A consumer that logs the event"
+       ],
+       [
+        "Pitfall: dual write \u2014 kill the app between DB commit and publish; the event is lost",
+        "README: why this is unsafe"
+       ],
+       [
+        "Key events by account id; show per-account ordering",
+        "Run 2 consumers in one group; watch rebalancing"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Producer settings: acks, retries, idempotent producer \u2014 what each guarantees",
+        "Offsets: auto vs manual commit experiment"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Write 5 Q&As on Kafka basics",
+        "Draw topics/partitions/consumer groups from memory"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W11 \u00b7 Transactional outbox",
+     "goal": "Every committed transfer publishes its event, even through crashes.",
+     "limitQuestion": "How does the outbox pattern guarantee an event is published if and only if the transfer committed?",
+     "dsa": "Heaps: K-way merge, two heaps (running median)",
+     "learn": "DDIA ch 6 (Partitioning); microservices.io: transactional outbox pattern",
+     "checklist": [
+      "Outbox replaces direct publish",
+      "Crash test passes",
+      "Two relays don't double-send",
+      "DSA: 8+ heap problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Outbox row written in the same transaction as the journal entry",
+        "Remove the direct Kafka publish"
+       ],
+       [
+        "Relay: poller publishes unsent rows and marks them sent",
+        "FOR UPDATE SKIP LOCKED so 2 relays never double-send"
+       ],
+       [
+        "Crash test: kill the app at random points; every committed transfer's event arrives",
+        "Note: delivery is at-least-once, so duplicates can happen"
+       ],
+       [
+        "Outbox cleanup job (delete sent rows older than N days)",
+        "Metric: outbox lag (age of oldest unsent row)"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Read about CDC (Debezium) vs polling; write the trade-offs",
+        "Load-test the relay: events/sec"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Finish DDIA ch 6",
+        "Write 5 Q&As on outbox + partitioning"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W12 \u00b7 Idempotent consumers, retries, DLQ",
+     "goal": "Consumers produce correct results even when events repeat or fail.",
+     "limitQuestion": "Your consumer receives the same event twice. Why is the result still correct?",
+     "dsa": "Intervals & greedy",
+     "learn": "Spring Kafka docs: error handling, DefaultErrorHandler, dead-letter topics",
+     "checklist": [
+      "Idempotent consumer survives a full replay",
+      "DLQ with a test",
+      "Reconciliation job",
+      "Career: update your CV with the ledger project",
+      "DSA: 8+ interval/greedy problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "New consumer: balance projection (read model of balances per account)",
+        "processed_event table: skip events already applied"
+       ],
+       [
+        "Test: replay the whole topic from offset 0; balances stay correct",
+        "Manual offset commit after the DB commit"
+       ],
+       [
+        "Retries with backoff via DefaultErrorHandler",
+        "Dead-letter topic; test with a malformed event"
+       ],
+       [
+        "Reconciliation job: projection balances vs ledger postings, report mismatches",
+        "Log an alert on any mismatch"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Chaos test: kill the consumer mid-batch, restart, verify no double-apply",
+        "README: delivery guarantees end to end"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Write 5 Q&As: exactly-once vs at-least-once + idempotency",
+        "Career: update your CV and LinkedIn with the ledger project"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W13 \u00b7 Spring Security internals + JWT",
+     "goal": "You can trace a request through the security filter chain.",
+     "limitQuestion": "Trace a request carrying a JWT through the filter chain until your controller runs.",
+     "dsa": "Trees I: traversals & recursion",
+     "learn": "Spring Security reference: architecture (SecurityFilterChain, DelegatingFilterProxy, authentication)",
+     "checklist": [
+      "JWT auth + owner-only statements",
+      "Filter chain explained in README",
+      "Rate limiting",
+      "DSA: 8+ tree problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Print the filter chain on startup; read what each filter does",
+        "Lock down every endpoint except health"
+       ],
+       [
+        "JWT login endpoint; validate tokens with resource-server support",
+        "Write what the resource server does for you, filter by filter"
+       ],
+       [
+        "Owner-only statements with @PreAuthorize",
+        "Tests with @WithMockUser and with a real JWT"
+       ],
+       [
+        "Pitfall: CSRF with stateless APIs \u2014 when to disable it and why",
+        "CORS config for a future UI"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Per-user transfer rate limit (token bucket)",
+        "Test the limit"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Write 5 Q&As on Spring Security",
+        "Draw the filter chain from memory"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W14 \u00b7 Observability + load test",
+     "goal": "You have real numbers for your ledger and know where it breaks.",
+     "limitQuestion": "What are your p50 and p99 transfer latencies at 200 req/s, and what's the bottleneck?",
+     "dsa": "Trees II: BST, LCA, serialize/deserialize",
+     "learn": "DDIA ch 8 (The Trouble with Distributed Systems)",
+     "checklist": [
+      "Dashboards live",
+      "Load-test numbers + one fix with before/after",
+      "README benchmarks + 10\u00d7 section",
+      "DSA: 8+ BST problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Actuator + Micrometer; Prometheus + Grafana in compose",
+        "Custom metrics: transfers/sec, failures, outbox lag"
+       ],
+       [
+        "Load test with k6 or Gatling: ramp until it fails",
+        "Record TPS, p50, p99"
+       ],
+       [
+        "Profile the bottleneck (JFR or the slow-query log)",
+        "Fix one bottleneck; record before/after"
+       ],
+       [
+        "Correlation id across API \u2192 outbox \u2192 consumer in structured logs",
+        "Grafana dashboard screenshot for the README"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "README: benchmarks section with numbers + chart",
+        "README: 'at 10\u00d7 scale' section (sharding by account, read replicas)"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Finish DDIA ch 8",
+        "Write 5 Q&As on timeouts, partial failures, clocks"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W15 \u00b7 BUFFER + job-switch prep",
+     "goal": "Ledger finished; your work story is ready to tell.",
+     "limitQuestion": "Can you explain your current team's system and its limits in 2 minutes, and what you'd change?",
+     "dsa": "Re-solve week: every flagged problem",
+     "learn": "DDIA ch 9 (Consistency & Consensus), first half",
+     "checklist": [
+      "All ledger checklists done",
+      "1-page current-system doc",
+      "Ledger walkthrough recorded once",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Buffer: finish anything open from weeks 10\u201314"
+       ],
+       [
+        "Buffer: keep catching up"
+       ],
+       [
+        "1-page doc: your current system, its limits, what you'd change at 10\u00d7 scale"
+       ],
+       [
+        "Practise the ledger walkthrough out loud: 10 minutes, whiteboard style"
+       ],
+       [
+        "Write your 'why I want this role' story in 5 sentences"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Catch up or rest"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Catch up or rest",
+        "Plan next week"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W16 \u00b7 Applications",
+     "goal": "Conversations and applications for a distributed-systems team are underway.",
+     "limitQuestion": "Design a payment service with Kafka across two regions. What's your consistency story?",
+     "dsa": "Tries",
+     "learn": "DDIA ch 9, second half",
+     "checklist": [
+      "Applications sent / conversations started",
+      "1 system design mock",
+      "1 project deep-dive mock",
+      "DSA: 8+ trie problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Shortlist 10 roles on distributed-systems teams",
+        "Tailor your CV for the top 3"
+       ],
+       [
+        "Apply / reach out to people you met in coffee chats"
+       ],
+       [
+        "Timed mock (45 min): design a payment service with Kafka"
+       ],
+       [
+        "Project deep-dive mock: get grilled on every ledger design choice"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Polish GitHub: pin ledger + spring-pitfalls, clean READMEs"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Draft a post or video script: 'What building a ledger taught me about Spring'",
+        "Plan next week"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "W17 \u00b7 Wrap-up + June prep",
+     "goal": "Phase 1 closed; the C++ phase is ready to start.",
+     "limitQuestion": "What were your 3 biggest Spring lessons from Feb\u2013May?",
+     "dsa": "Mixed review: trees, tries, heaps",
+     "learn": "OSTEP: concurrency intro chapters (prep for the June C++ labs)",
+     "checklist": [
+      "Retro written",
+      "C++ toolchain works with sanitizers",
+      "Next phase plan file ready",
+      "DSA: 8+ problems",
+      "Answer the limit question out loud, no notes"
+     ],
+     "days": {
+      "build": [
+       [
+        "Retrospective: what worked, what slipped, actual vs planned hours"
+       ],
+       [
+        "WSL2 C++ toolchain: g++/clang, CMake, GoogleTest",
+        "Hello world built with -fsanitize=address,undefined"
+       ],
+       [
+        "Read: C++20 std::jthread, std::span, std::atomic basics"
+       ],
+       [
+        "Ask Claude to generate the Jun\u2013Jul plan file (C++ labs)"
+       ],
+       [
+        "Buffer: finish anything left from Mon\u2013Thu",
+        "Commit + push; tick the checklist items you've finished",
+        "Learning log: 5 lines on what you learned this week"
+       ]
+      ],
+      "sat_build": [
+       [
+        "Optional: Lab 1 (ring buffer) skeleton"
+       ]
+      ],
+      "sun_build": [
+       [
+        "Rest. Phase 1 is done."
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "rhythm": {
+  "weekdays": [
+   {
+    "id": "dsa_block",
+    "label": "DSA (7:00\u20138:15)",
+    "track": "program",
+    "minutes": 75,
+    "detail": "This week: {week.dsa}",
+    "subtasks": [
+     "Re-solve 1 problem you flagged earlier, from scratch",
+     "New problem on {week.dsa}: 45 min of honest struggle before any hint",
+     "Log it in the DSA habit + a 2-line note: pattern and mistake"
+    ]
+   },
+   {
+    "id": "build",
+    "label": "Build (8:30\u201310:45)",
+    "track": "program",
+    "minutes": 135,
+    "detail": "{week.title} \u00b7 write it yourself; AI only explains or reviews"
+   },
+   {
+    "id": "read",
+    "label": "Read (20:00\u201320:30)",
+    "track": "program",
+    "minutes": 30,
+    "detail": "{week.learn}",
+    "subtasks": [
+     "Read: {week.learn}",
+     "3 bullets in your notes: what surprised you"
+    ]
+   }
+  ]
+ },
+ "dates": {
+  "2027-02-06": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-02-07": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-02-20": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-02-21": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-03-06": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-03-07": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-03-20": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-03-21": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-04-03": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-04-04": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-04-17": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-04-18": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-05-01": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-05-02": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-05-15": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-05-16": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ],
+  "2027-05-29": [
+   {
+    "id": "sat_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sat_contest",
+    "label": "Contest + upsolve (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Virtual contest: Codeforces Div 2 (A\u2013C) or a past LeetCode contest, 2 h, no hints",
+     "Upsolve the first problem you couldn't solve",
+     "Log every solved problem in the DSA habit"
+    ]
+   }
+  ],
+  "2027-05-30": [
+   {
+    "id": "sun_build",
+    "label": "Deep build (7:00\u201311:00)",
+    "track": "program",
+    "minutes": 240,
+    "detail": "{week.title}"
+   },
+   {
+    "id": "sun_review",
+    "label": "Review + plan (14:00\u201317:00)",
+    "track": "program",
+    "minutes": 180,
+    "subtasks": [
+     "Re-solve this fortnight's flagged problems from scratch",
+     "Read: {week.learn}",
+     "Plan next week: move anything unfinished to Monday"
+    ]
+   }
+  ]
+ },
+ "habits": [
+  {
+   "id": "dsa",
+   "name": "DSA",
+   "unit": "problem",
+   "target": 1,
+   "great": 2,
+   "logItems": true,
+   "itemPlaceholder": "Problem name, e.g. LC 739 Daily Temperatures",
+   "checkinQuestion": "DSA problems solved yesterday",
+   "nudge": true,
+   "messages": {
+    "target": "DSA done for today. Patterns compound.",
+    "great": "Two problems today. That's interview pace."
+   }
+  },
+  {
+   "id": "own_code",
+   "name": "Wrote my own code",
+   "unit": "day",
+   "target": 1,
+   "great": 1,
+   "checkinQuestion": "Did you write yesterday's code yourself (AI only explained or reviewed)?",
+   "nudge": true,
+   "messages": {
+    "target": "Your own code today. That's what makes the interview easy."
+   }
+  }
+ ],
+ "heatmaps": [
+  {
+   "id": "build",
+   "name": "Build (Spring + Ledger)",
+   "tasks": [
+    "build",
+    "sat_build",
+    "sun_build"
+   ],
+   "levels": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "palette": "ocean"
+  },
+  {
+   "id": "learn",
+   "name": "Reading & review",
+   "tasks": [
+    "read",
+    "sun_review"
+   ],
+   "levels": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "palette": "grape"
+  },
+  {
+   "id": "dsa_map",
+   "name": "DSA",
+   "habit": "dsa",
+   "levels": [
+    1,
+    1,
+    2,
+    3
+   ],
+   "palette": "forest"
+  },
+  {
+   "id": "own_code_map",
+   "name": "Own code",
+   "habit": "own_code",
+   "levels": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "palette": "teal"
+  }
+ ],
+ "coach": {
+  "tone": "strict",
+  "messages": {
+   "good": [
+    "Every task done yesterday, {name}. That's how progress happens.",
+    "Full day yesterday. Repeat it."
+   ],
+   "ok": [
+    "Half a day yesterday. You know which task you dodged. Start with it.",
+    "Some progress. Today, finish the list."
+   ],
+   "bad": [
+    "Yesterday was close to zero, {name}. The ledger won't build itself.",
+    "One missed day is noise. Two is a pattern. Open the first task now."
+   ],
+   "start": [
+    "Week one starts now. Four hours today. Go.",
+    "New day. DSA first, then build."
+   ],
+   "dayDone": [
+    "Today's list is cleared. Proper work.",
+    "Done for today. Rest well."
+   ],
+   "nudgeSoft": [
+    "Still time for the reading block.",
+    "One more task and today counts."
+   ],
+   "nudgeHard": [
+    "It's 20:30 and today is mostly open. Do the smallest task now.",
+    "Don't let today be a zero, {name}."
+   ],
+   "boost": [
+    "You're further along than last month. Keep going."
+   ],
+   "scold": [
+    "Excuses don't compile. Open the IDE."
+   ],
+   "praise": [
+    "That's the kind of week that changes things."
+   ]
+  },
+  "celebrations": {
+   "weekComplete": "fireworks",
+   "dayComplete": "confetti",
+   "habitTarget": "boost"
+  }
+ },
+ "ui": {
+  "heatmapAnimation": "page"
+ }
+}

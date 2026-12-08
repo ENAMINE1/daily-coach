@@ -1,45 +1,77 @@
 # Daily Coach
 
-A desktop accountability app for anyone working through a long plan: a morning check-in, a detailed daily checklist, weekly targets with full-screen fireworks, daily habit counters, GitHub-style 365-day heatmaps, and a local API so Claude Code can cheer you on (or scold you).
+A desktop accountability app for anyone working through a plan: a morning check-in, a daily checklist, weekly goals with full-screen fireworks, habit counters, GitHub-style 365-day heatmaps, a backlog for unfinished work, and a local API so Claude Code can cheer you on (or scold you).
 
 Phones already have plenty of habit trackers. Daily Coach lives on the laptop where the work actually happens: it starts with your computer, sits in the tray, and celebrates on top of whatever you're doing.
 
-## Make it yours
+**Everything it tracks comes from one plan file** (YAML or JSON) that an AI can write for you. No code changes, ever.
 
-Everything the app tracks comes from **one plan file** (YAML or JSON). You don't write it by hand: give [GUIDELINE.md](GUIDELINE.md) to Claude or another AI, describe your goal, and load the file it writes from **History & settings → Your plan**.
+## Download (Windows)
 
-- [GUIDELINE.md](GUIDELINE.md): how plans work, plus a copy-paste prompt for an AI
-- [app/plan.schema.json](app/plan.schema.json): JSON Schema, so editors and AIs can validate plans
-- Plan shapes: a **daily routine** ([example](examples/daily-routine.yaml)), a **weekly plan** with goals that reset each week ([example](examples/weekly-plan.yaml)), or a **multi-week program** ([small](examples/fitness-and-reading.yaml), [large](app/plan.default.json))
+Go to **[Releases](https://github.com/ENAMINE1/daily-coach/releases/latest)** and download one:
 
-## Updates
+| File | Size | Use it if |
+|---|---|---|
+| `DailyCoach-Setup-Windows.zip` | ~160 MB | You want it to just work |
+| `DailyCoach-Lite-Windows.zip` | <1 MB | You have Node.js installed (the installer fetches the rest with npm) |
 
-Installed apps check `app/manifest.json` on `main` at startup and every 4 hours. Newer versions download only the changed files, verify their SHA-256 checksums, back up the old files, swap them in, and restart. User data and plans live in the app's data folder and are never touched.
+1. Wait for the download to finish, then right-click the zip → **Properties** → tick **Unblock** if you see it → OK.
+2. Right-click → **Extract All**, open the folder, and double-click **Install.cmd**.
+3. If Windows says "Windows protected your PC", click **More info → Run anyway** (the app isn't code-signed yet).
+
+Daily Coach opens and lives in the system tray. It starts with your computer and updates itself from this repo, keeping your data.
+
+## Make it yours in 5 minutes
+
+The app starts with a small **Getting started** plan. To replace it:
+
+1. Open **[GUIDELINE.md](GUIDELINE.md)**, copy the prompt in section 2, and fill in your goal and daily time.
+2. Paste it into Claude (or any AI) together with GUIDELINE.md. Save the answer as `my-plan.yaml`.
+3. In the app: **History & settings → Your plan → Choose plan file**. If anything's wrong, the app lists exactly what to fix.
+
+Or start from an example and edit it:
+
+| Example | What it is |
+|---|---|
+| [daily-routine.yaml](examples/daily-routine.yaml) | The same checklist every day, plus water and steps habits |
+| [weekly-plan.yaml](examples/weekly-plan.yaml) | Weekly goals that reset each week, a different focus each day, one-off dated tasks |
+| [fitness-and-reading.yaml](examples/fitness-and-reading.yaml) | A small 4-week program with day-by-day subtasks |
+| [spring-ledger-17-weeks.json](examples/spring-ledger-17-weeks.json) | 17 weeks of Spring internals by building a payments ledger, DSA patterns, study weekends |
+| [six-month-backend-and-after-effects.json](examples/six-month-backend-and-after-effects.json) | 26 weeks of backend + 24 weeks of After Effects, plus a daily DSA habit |
+
+More in [examples/README.md](examples/README.md). Day-to-day changes need no file at all: the **Plan** tab lets you add, edit or remove tasks for any day.
+
+## What's inside
+
+- **Today:** your tasks with subtasks (add your own inline), habit counters, a coach line, and the week's key question
+- **Heatmaps:** one per area of your plan, each in its own colour; flip through them with scroll, swipe or ← →
+- **Backlog:** anything left unfinished on earlier days, to finish (counts today) or skip
+- **Plan:** plan today, tomorrow or any day in the next month
+- **This week / Journey:** weekly goals, checklists, and every week of a multi-week program
+- **Morning check-in and 9 pm nudge**, with confetti, fireworks or a scolding on top of your screen
+- **Light and dark themes**
+- **Claude Code skill** (installed automatically): say "check on me", "plan tomorrow" or "I solved LRU Cache" in Claude Code
+
+## For developers
+
+Electron, plain JavaScript, no build step. Files in `app/` ship as-is.
 
 ```bash
+# change files in app/, then:
 node tools/release.mjs patch "One line describing the change"   # or minor / major / x.y.z
 git add -A && git commit -m "Release x.y.z" && git push
 ```
 
-## Tech stack and direction
-
-Today: Electron (one codebase for Windows, macOS and Linux), plain JavaScript with no build step, so the auto-updater can ship individual files. Data is a JSON file per user, and the plan is validated by `app/plan.js`.
-
-Planned, in order:
-1. **TypeScript + Vite + a component framework (Svelte or React)** for the renderer, once the number of widgets grows. The updater would then ship the built bundle.
-2. **SQLite** (better-sqlite3) instead of one JSON file, for years of history, fast queries and safe concurrent writes.
-3. **electron-builder installers with code signing and electron-updater** for Windows, macOS and Linux, so there are no SmartScreen warnings.
-4. **Widget registry in the plan** (`ui.widgets`): timers/Pomodoro, notes, charts, reading lists, calendar sync. The plan's `schemaVersion` gates new features.
-5. **Sync and accountability partners** (optional and opt-in): share streaks with a friend, a weekly email recap.
-
-## Layout
+Installed apps check `app/manifest.json` on `main` at startup and every 4 hours, download only the changed files, verify their SHA-256 checksums, back up the old files, and restart. Forking? Change `UPDATE_BASE` in `app/main.js` to your own repo.
 
 | Path | What |
 |---|---|
 | `app/main.js` | Main process: plan engine, storage, tray, overlays, local API, auto-updater |
-| `app/plan.js` | Plan parsing (JSON/YAML), validation and defaults |
+| `app/plan.js`, `app/plan.schema.json` | Plan parsing (JSON/YAML), validation, defaults, and the JSON Schema |
+| `app/plan.default.json` | The starter plan new users see |
 | `app/renderer.js`, `index.html`, `app.css` | The UI |
-| `app/overlay.html` | Full-screen celebrations (fireworks, confetti, boost, scold) |
 | `app/SKILL.md` | Claude Code skill, synced to `~/.claude/skills/daily-coach/` on launch |
 | `installer/` | Windows install / update / uninstall scripts |
-| `tools/release.mjs` | Builds a release manifest |
+| `examples/` | Example plans |
+
+Local API (127.0.0.1:47820 only, browser requests refused): `GET /status`, `/log`, `/backlog`, `/plan`, `/plan-day`; `POST /complete`, `/habit`, `/week-item`, `/week-goal`, `/backlog`, `/plan-day`, `/plan`, `/celebrate`, `/boost`, `/scold`, `/message`, `/update`.

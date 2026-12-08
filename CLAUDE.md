@@ -1,8 +1,9 @@
 # Daily Coach repo: notes for Claude Code
 
+- Shared publicly: keep personal details out of `app/` and `examples/`. Releases (installer zips) are attached on GitHub Releases.
 - Desktop accountability app (Electron, plain JS, no build step). Files in `app/` ship as-is; the auto-updater only handles flat files in `app/` (no subfolders).
-- Branches: `main` is what installed apps auto-update from. `customizable` is the plan-file engine (v2); merge to `main` only when it's ready to ship.
-- Everything the app tracks comes from a plan file. The bundled default is `app/plan.default.json` (Rahul's roadmap); users load their own from Settings or via `POST /plan`. Plan rules: `app/plan.js` (`validatePlan`) and `app/plan.schema.json`. User-facing docs: `GUIDELINE.md`. Keep all three in sync when the format changes, and bump `schemaVersion` only for breaking changes.
+- Branches: `main` is the release branch: EVERY installed copy (Rahul's and other users') auto-updates from `app/manifest.json` on `main`, so anything released there ships to everyone within ~4 hours. Work on `customizable` (or a feature branch) and merge to `main` only when it's ready. New installers go on GitHub Releases, built from `main`.
+- Everything the app tracks comes from a plan file. The bundled default is `app/plan.default.json`, a generic starter plan for new users. Rahul's roadmap is `app/plan.roadmap.json` (kept for his one-time migration) and `examples/`; users load their own from Settings or via `POST /plan`. Plan rules: `app/plan.js` (`validatePlan`) and `app/plan.schema.json`. User-facing docs: `GUIDELINE.md`. Keep all three in sync when the format changes, and bump `schemaVersion` only for breaking changes.
 - To change the app: edit `app/`, run `node --check` on edited JS, validate the default plan
   (`node -e "const P=require('./app/plan.js');console.log(P.validatePlan(require('./app/plan.default.json')))"`), then
   `node tools/release.mjs patch "<one-line note shown in the update toast>"`, then commit and push.

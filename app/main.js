@@ -29,6 +29,12 @@ const hm = s => { if (!s) return null; const [h, m] = s.split(':').map(Number); 
 let P = null, planInfo = { source: 'default', errors: [], warnings: [] };
 const userPlanPath = () => path.join(app.getPath('userData'), 'plan.json');
 function loadPlan() {
+  // One-time: the bundled default used to be Rahul's roadmap. If he is still on it, keep it as his own plan
+  // so the new generic starter plan never replaces it.
+  if (S && S.resetNov30 && !S.roadmapKept && !fs.existsSync(userPlanPath()) && fs.existsSync(path.join(__dirname, 'plan.roadmap.json'))) {
+    fs.writeFileSync(userPlanPath(), fs.readFileSync(path.join(__dirname, 'plan.roadmap.json')));
+    S.roadmapKept = true;
+  }
   const def = JSON.parse(fs.readFileSync(path.join(__dirname, 'plan.default.json'), 'utf8'));
   planInfo = { source: 'default', errors: [], warnings: [] };
   let chosen = def;

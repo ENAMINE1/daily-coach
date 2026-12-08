@@ -1,8 +1,8 @@
 {
   "name": "daily-coach",
   "productName": "Daily Coach",
-  "version": "2.2.0",
-  "description": "Rahul's daily accountability coach for the six-month roadmap",
+  "version": "2.3.0",
+  "description": "Daily Coach: a desktop accountability app driven by a plan file",
   "main": "main.js",
-  "author": "Rahul"
+  "author": "ENAMINE1"
 }

@@ -214,7 +214,7 @@ habits:
   - { id: pages, name: Pages, unit: page, target: 20 }
 ```
 
-See `examples/fitness-and-reading.yaml` for a fuller example, and `app/plan.default.json` for a large one (26 + 24 weeks with day-by-day subtasks).
+See [examples/](examples/README.md) for complete plans: a daily routine, a weekly plan, a small fitness program, a 17-week Spring + payments-ledger program and a 26 + 24-week backend + After Effects roadmap.
 
 ---
 
