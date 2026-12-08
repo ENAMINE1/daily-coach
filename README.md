@@ -62,7 +62,12 @@ node tools/release.mjs patch "One line describing the change"   # or minor / maj
 git add -A && git commit -m "Release x.y.z" && git push
 ```
 
-Installed apps check `app/manifest.json` on `main` at startup and every 4 hours, download only the changed files, verify their SHA-256 checksums, back up the old files, and restart. Forking? Change `UPDATE_BASE` in `app/main.js` to your own repo.
+Pushing a new version to `main` does two things automatically:
+
+1. **Installed apps update themselves.** They check `app/manifest.json` on `main` at startup and every 4 hours, download only the changed files, verify their SHA-256 checksums, back up the old files, and restart.
+2. **New installers are published.** The [Build installers](.github/workflows/release.yml) workflow validates the plans, builds both Windows zips (`tools/build-installers.sh`) and publishes a GitHub release for the new version. Run it by hand from the Actions tab if needed.
+
+Forking? Change `UPDATE_BASE` in `app/main.js` to your own repo.
 
 | Path | What |
 |---|---|
